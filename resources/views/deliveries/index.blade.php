@@ -2,6 +2,9 @@
 @section('title', 'Deliveries')
 @section('content')
 @if(auth()->user()->hasRole('owner','counter'))
+  @include('partials.live-requests')
+@endif
+@if(auth()->user()->hasRole('owner','counter'))
 <div class="card"><h3 style="margin-top:0">New delivery request</h3>
 @if($customers->isEmpty() || $products->isEmpty())
   <div class="empty">@if($customers->isEmpty())Add a <a href="{{ route('customers.create') }}">customer</a> first. @endif @if($products->isEmpty())No active products are available. @endif</div>

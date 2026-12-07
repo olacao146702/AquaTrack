@@ -38,6 +38,7 @@
     @endif
   </nav>
   <div class="userbox">
+    @if(in_array($role, ['owner', 'counter']))@include('partials.store-toggle')@endif
     <span class="who"><b>{{ auth()->user()->full_name }}</b><small>{{ $roleLabel }}</small></span>
     <form method="post" action="{{ route('logout') }}">@csrf<button class="alt">Log out</button></form>
   </div>
@@ -49,6 +50,58 @@
   @if($errors->any())<div class="flash err" role="alert">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
   @yield('content')
 </main>
+@if(in_array($role, ['owner', 'counter']) || request()->routeIs('staff.preview'))
+<script src="{{ asset('js/aquatrack-store.js') }}"></script>
+<script>
+// Open / Closed button (customers see this status on their page).
+(function () {
+  const b = document.getElementById('storeToggle'); if (!b || !window.AquaStore) return;
+  const paint = () => {
+    const open = AquaStore.getStatus().open;
+    b.textContent = open ? '● Store OPEN' : '● Store CLOSED';
+    b.classList.toggle('is-open', open); b.classList.toggle('is-closed', !open);
+    b.setAttribute('aria-pressed', open);
+  };
+  b.addEventListener('click', () => AquaStore.setStatus(!AquaStore.getStatus().open));
+  AquaStore.subscribe(paint); paint();
+})();
+// Live customer requests panel (only on pages that include partials.live-requests).
+(function () {
+  const rows = document.getElementById('liveRows'); if (!rows || !window.AquaStore) return;
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const cls = { New: 'warn', Accepted: 'good', 'On the way': 'good', Done: 'good', Declined: '' };
+  const toast = document.getElementById('liveToast'), count = document.getElementById('newCount');
+  let known = new Set(AquaStore.getRequests().map(r => r.id));
+
+  function paint() {
+    const list = AquaStore.getRequests();
+    const fresh = list.filter(r => r.status === 'New').length;
+    count.hidden = !fresh; count.textContent = fresh + ' new';
+    document.title = (fresh ? '(' + fresh + ') ' : '') + document.title.replace(/^\(\d+\) /, '');
+    rows.innerHTML = list.length ? list.map(r => `<tr>
+      <td><b>${esc(r.name)}</b><br><small>${esc(r.phone)}<br>${esc(r.address)}</small>${r.note ? '<br><small>Note: ' + esc(r.note) + '</small>' : ''}</td>
+      <td>${esc(r.gallons)} gallon(s)</td>
+      <td>${new Date(r.createdAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</td>
+      <td><span class="badge ${cls[r.status] ?? ''}">${esc(r.status)}</span></td>
+      <td><div class="actions">
+        ${r.status === 'New' ? `<button data-id="${r.id}" data-s="Accepted">Accept</button><button data-id="${r.id}" data-s="Declined" class="danger">Decline</button>` : ''}
+        ${r.status === 'Accepted' ? `<button data-id="${r.id}" data-s="On the way">On the way</button>` : ''}
+        ${r.status === 'On the way' ? `<button data-id="${r.id}" data-s="Done">Mark done</button>` : ''}
+      </div></td></tr>`).join('') : '<tr><td colspan="5" class="empty">No customer requests yet.</td></tr>';
+
+    const added = list.filter(r => !known.has(r.id));
+    if (added.length) {
+      toast.textContent = '🔔 New delivery request from ' + added[0].name + ' (' + added[0].gallons + ' gallon/s)';
+      toast.hidden = false; setTimeout(() => toast.hidden = true, 6000);
+    }
+    known = new Set(list.map(r => r.id));
+  }
+  rows.addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) AquaStore.updateRequest(b.dataset.id, b.dataset.s); });
+  document.getElementById('clearDone').addEventListener('click', () => AquaStore.clearFinished());
+  AquaStore.subscribe(paint); paint();
+})();
+</script>
+@endif
 <script>
 // Phone menu: the navigation opens and closes from the Menu button.
 (function () {

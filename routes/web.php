@@ -12,6 +12,14 @@ use App\Http\Controllers\SaleController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
+// Public customer page: request a delivery and see if the store is open (front-end only, no database).
+Route::view('/order', 'customer.order')->name('customer.order');
+
+// Local-only preview of the staff side WITHOUT logging in (so you can work without a database).
+if (app()->environment('local')) {
+    Route::view('/staff-preview', 'staff.preview')->name('staff.preview');
+}
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'show'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
